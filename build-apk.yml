@@ -1,0 +1,49 @@
+name: Build BANANA TIM ELIT APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main" ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Save app source before generating Android files
+        run: cp -a lib /tmp/banana_tim_elit_lib
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android project files
+        run: flutter create --platforms=android --org com.bananatimelit --project-name banana_tim_elit .
+
+      - name: Restore BANANA TIM ELIT app source
+        run: |
+          rm -rf lib
+          cp -a /tmp/banana_tim_elit_lib lib
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: banana-tim-elit-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 14

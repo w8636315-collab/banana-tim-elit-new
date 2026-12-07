@@ -1,0 +1,47 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    // Ganti dengan UID akun owner setelah akun pertama dibuat dan dipromosikan lewat Firebase Console.
+    function isOwner() { return signedIn() && request.auth.uid == 'GANTI_DENGAN_UID_OWNER'; }
+
+    match /usernames/{username} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid
+        && !exists(/databases/$(database)/documents/usernames/$(username));
+      allow update, delete: if isOwner();
+    }
+
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isOwner());
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.uid == uid
+        && request.resource.data.role == 'member'
+        && request.resource.data.status == 'pending';
+      allow update: if isOwner();
+      allow delete: if isOwner();
+    }
+
+    match /tasks/{taskId} {
+      allow read: if signedIn() && resource.data.active == true;
+      allow create, update, delete: if isOwner();
+    }
+
+    match /submissions/{submissionId} {
+      allow create: if signedIn()
+        && request.resource.data.memberUid == request.auth.uid
+        && request.resource.data.status == 'pending';
+      allow read: if signedIn()
+        && (resource.data.memberUid == request.auth.uid || isOwner());
+      allow update, delete: if isOwner();
+    }
+
+    match /commissions/{commissionId} {
+      allow read: if signedIn()
+        && (resource.data.memberUid == request.auth.uid || isOwner());
+      allow create, update, delete: if isOwner();
+    }
+  }
+}
